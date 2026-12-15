@@ -13,6 +13,7 @@ import authRouter from './routes/auth.js';
 import cardsRouter from './routes/cards.js';
 import catalogRouter, { CUSTOMER_VISIBLE, CUSTOMER_VISIBLE_PRODUCTS } from './routes/catalog.js';
 import productsRouter from './routes/products.js';
+import breaksRouter from './routes/breaks.js';
 import pricesRouter from './routes/prices.js';
 import pushRouter from './routes/push.js';
 
@@ -39,7 +40,11 @@ app.get('/uploads/:file', requireRole('owner', 'staff', 'customer'), async (req,
   const { rowCount } = await query(
     `SELECT 1 FROM cards WHERE ${shop ? 'shop_id = $1' : CUSTOMER_VISIBLE} AND photo_path = $2
      UNION ALL
-     SELECT 1 FROM products WHERE ${shop ? 'shop_id = $1' : CUSTOMER_VISIBLE_PRODUCTS} AND photo_path = $2`,
+     SELECT 1 FROM products WHERE ${shop ? 'shop_id = $1' : CUSTOMER_VISIBLE_PRODUCTS} AND photo_path = $2
+     UNION ALL
+     -- The box shown on an open break, even if the box itself is hidden from the box list.
+     SELECT 1 FROM breaks b JOIN products p ON p.id = b.product_id
+     WHERE b.shop_id = $1 AND b.status IN ('open', 'closed') AND p.photo_path = $2`,
     [req.user.shop_id, file],
   );
   if (!rowCount) return res.status(404).end();
@@ -53,6 +58,7 @@ app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/auth', authRouter);
 app.use('/api/cards', requireShopUser, cardsRouter);
 app.use('/api/products', requireShopUser, productsRouter);
+app.use('/api/breaks', requireShopUser, breaksRouter);
 app.use('/api/catalog', requireRole('customer'), catalogRouter);
 app.use('/api/push', requireShopUser, pushRouter);
 app.use('/api', requireShopUser, pricesRouter); // /api/prices/check and /api/alerts

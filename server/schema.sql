@@ -125,3 +125,39 @@ CREATE TABLE IF NOT EXISTS products (
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS products_shop_idx ON products (shop_id);
+
+-- Pick-your-team breaks. A break opens one or more sealed boxes; each spot is
+-- one team that a customer reserves (and pays for at the shop). Spots are
+-- never assigned at random.
+-- status: 'open' (taking reservations), 'closed' (no new reservations),
+-- 'done' (boxes opened), 'cancelled' (boxes go back into stock).
+CREATE TABLE IF NOT EXISTS breaks (
+  id           SERIAL PRIMARY KEY,
+  shop_id      INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+  title        TEXT NOT NULL,
+  sport        TEXT,
+  product_id   INTEGER REFERENCES products(id) ON DELETE SET NULL,  -- the box being opened
+  box_count    INTEGER NOT NULL DEFAULT 0 CHECK (box_count >= 0),   -- taken out of that box's stock
+  scheduled_at TIMESTAMPTZ,
+  description  TEXT,                                                -- rules, shipping, what's included
+  status       TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed', 'done', 'cancelled')),
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS breaks_shop_idx ON breaks (shop_id);
+
+-- One team in a break. A spot is held by a customer account or a walk-in name.
+CREATE TABLE IF NOT EXISTS break_spots (
+  id           SERIAL PRIMARY KEY,
+  break_id     INTEGER NOT NULL REFERENCES breaks(id) ON DELETE CASCADE,
+  team         TEXT NOT NULL,
+  price        NUMERIC(10, 2),
+  sort_order   INTEGER NOT NULL DEFAULT 0,
+  customer_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  walk_in_name TEXT,
+  status       TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'reserved', 'paid')),
+  reserved_at  TIMESTAMPTZ,
+  paid_at      TIMESTAMPTZ,
+  UNIQUE (break_id, team)
+);
+CREATE INDEX IF NOT EXISTS break_spots_customer_idx ON break_spots (customer_id);

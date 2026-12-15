@@ -310,3 +310,57 @@ label.button:hover { border-color: var(--accent); }
 .pc-tag.sold { left: auto; right: 8px; background: var(--down); }
 .toolbar .spacer { align-self: center; }
 .card-view .description { white-space: pre-line; margin: 0 0 12px; }
+
+/* ---- Breaks ---- */
+.modal.narrow { max-width: 560px; }
+.fields.stack { grid-template-columns: 1fr 1fr; }
+.fields .small { color: var(--muted); font-size: 0.75rem; }
+@media (max-width: 700px) { .fields.stack { grid-template-columns: 1fr; } }
+
+.break-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.break-list button {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+.break-list button:hover { border-color: var(--accent); }
+.break-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+.chip { font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--border); color: var(--text); white-space: nowrap; }
+.chip.open { background: var(--up); color: #fff; }
+.chip.closed { background: #d97706; color: #fff; }
+.chip.cancelled { background: var(--down); color: #fff; }
+
+.status-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.status-row button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.break-totals { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0; font-size: 0.9rem; }
+
+.spots { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.spots li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.spots li.reserved { border-left: 4px solid #d97706; }
+.spots li.paid { border-left: 4px solid var(--up); }
+.spots li.taken { opacity: 0.55; }
+.spots li.mine { border-color: var(--accent); border-left: 4px solid var(--accent); }
+.spot-main { display: flex; flex-direction: column; min-width: 0; }
+.spot-price { display: flex; align-items: center; gap: 2px; color: var(--muted); }
+.spot-price input { width: 76px; padding: 6px 8px; }
+.spot-actions { display: flex; gap: 4px; justify-content: flex-end; }
+.spot-actions button { padding: 6px 10px; font-size: 0.85rem; }
+.break-photo { width: 100%; max-height: 220px; object-fit: contain; border-radius: 8px; background: #fff; }
+@media (max-width: 480px) {
+  .spots li { grid-template-columns: 1fr auto; }
+  .spots li .spot-actions { grid-column: 1 / -1; justify-content: flex-start; }
+}

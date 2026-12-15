@@ -6,6 +6,7 @@ import CardTile from './components/CardTile.jsx';
 import CardForm from './components/CardForm.jsx';
 import AlertsPanel from './components/AlertsPanel.jsx';
 import BoxesPage from './components/BoxesPage.jsx';
+import BreaksPage from './components/BreaksPage.jsx';
 
 export default function App({ user, onSignOut }) {
   const [cards, setCards] = useState([]);
@@ -18,7 +19,7 @@ export default function App({ user, onSignOut }) {
   const [showAlerts, setShowAlerts] = useState(false);
   const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState('');
-  const [view, setView] = useState('cards'); // 'cards' | 'boxes'
+  const [view, setView] = useState('cards'); // 'cards' | 'boxes' | 'breaks'
 
   const refresh = useCallback(async () => {
     const [list, s, a] = await Promise.all([api.listCards({ q, filter, sort }), api.stats(), api.alerts()]);
@@ -131,10 +132,13 @@ export default function App({ user, onSignOut }) {
       <nav className="tabs">
         <button className={view === 'cards' ? 'on' : ''} onClick={() => setView('cards')}>Cards</button>
         <button className={view === 'boxes' ? 'on' : ''} onClick={() => setView('boxes')}>Boxes</button>
+        <button className={view === 'breaks' ? 'on' : ''} onClick={() => setView('breaks')}>Breaks</button>
       </nav>
 
       {view === 'boxes' ? (
         <BoxesPage onMessage={setMessage} />
+      ) : view === 'breaks' ? (
+        <BreaksPage onMessage={setMessage} />
       ) : (
         <>
         {stats && (

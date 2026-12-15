@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { cardTitle, cardVariant, money } from '../format.js';
 import BoxTile from './BoxTile.jsx';
+import CustomerBreaks from './CustomerBreaks.jsx';
 
 // What a customer sees: a menu to switch shops, and the current shop's cards
 // to browse. The server sends no prices or storage locations, so none can show here.
 export default function CustomerHome({ user, onUserChange, onSignOut }) {
   const [shops, setShops] = useState([]);
-  const [view, setView] = useState('cards'); // 'cards' | 'boxes'
+  const [view, setView] = useState('cards'); // 'cards' | 'boxes' | 'breaks'
   const [cards, setCards] = useState(null); // null while loading
   const [boxes, setBoxes] = useState(null);
   const [openBox, setOpenBox] = useState(null);
@@ -88,11 +89,14 @@ export default function CustomerHome({ user, onUserChange, onSignOut }) {
       <nav className="tabs">
         <button className={view === 'cards' ? 'on' : ''} onClick={() => setView('cards')}>Cards</button>
         <button className={view === 'boxes' ? 'on' : ''} onClick={() => setView('boxes')}>Sealed boxes</button>
+        <button className={view === 'breaks' ? 'on' : ''} onClick={() => setView('breaks')}>Breaks</button>
       </nav>
 
       {error && <p className="error">{error}</p>}
 
-      {view === 'boxes' ? (
+      {view === 'breaks' ? (
+        <CustomerBreaks user={user} />
+      ) : view === 'boxes' ? (
         boxes === null ? (
           <p className="empty">Loading…</p>
         ) : boxes.length ? (

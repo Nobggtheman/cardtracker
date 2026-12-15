@@ -23,3 +23,10 @@ export function pctChange(from, to) {
   if (!from || to == null) return null;
   return ((to - from) / from) * 100;
 }
+
+// "Sat, Dec 20, 7:00 PM", or '' when there's no date.
+export const when = (iso) =>
+  iso ? new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+
+// Shop-facing names for a break's status.
+export const BREAK_STATUS = { open: 'Open', closed: 'Closed', done: 'Done', cancelled: 'Cancelled' };
