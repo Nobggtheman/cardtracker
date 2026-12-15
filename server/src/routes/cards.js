@@ -1,24 +1,8 @@
 // /api/cards routes: list, search, view, create, update and delete cards.
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import { Router } from 'express';
-import multer from 'multer';
 import { query } from '../db.js';
-import { UPLOAD_DIR } from '../paths.js';
 import { recordPrice } from '../prices/checker.js';
-
-// Handles the optional photo in card forms: saves it to UPLOAD_DIR under a
-// unique name (timestamp + random number + original extension).
-const upload = multer({
-  storage: multer.diskStorage({
-    destination: UPLOAD_DIR,
-    filename: (req, file, cb) =>
-      cb(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}${path.extname(file.originalname).toLowerCase()}`),
-  }),
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
-  // Silently drop anything that isn't an image.
-  fileFilter: (req, file, cb) => cb(null, file.mimetype.startsWith('image/')),
-});
+import { removePhoto, upload, withPhotoUrl } from '../upload.js';
 
 // The card columns a form may set, grouped by how they're parsed. Only these
 // names are ever put into SQL, so the client can't write to other columns.
@@ -70,13 +54,6 @@ function parsePrice(body) {
   return Number.isFinite(n) ? n : null;
 }
 
-// Adds the URL the browser can load the card's photo from.
-const withPhotoUrl = (card) => ({ ...card, photo_url: card.photo_path ? `/uploads/${card.photo_path}` : null });
-
-// Deletes an uploaded photo file. Does nothing if there's no filename or the file is already gone.
-async function removePhoto(filename) {
-  if (filename) await fs.rm(path.join(UPLOAD_DIR, filename), { force: true });
-}
 
 // Fetches one of a shop's cards, or undefined if that shop has no card with this id.
 async function getCard(id, shopId) {

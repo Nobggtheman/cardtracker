@@ -11,7 +11,8 @@ import { CLIENT_DIST, UPLOAD_DIR } from './paths.js';
 import { startPriceScheduler } from './prices/checker.js';
 import authRouter from './routes/auth.js';
 import cardsRouter from './routes/cards.js';
-import catalogRouter, { CUSTOMER_VISIBLE } from './routes/catalog.js';
+import catalogRouter, { CUSTOMER_VISIBLE, CUSTOMER_VISIBLE_PRODUCTS } from './routes/catalog.js';
+import productsRouter from './routes/products.js';
 import pricesRouter from './routes/prices.js';
 import pushRouter from './routes/push.js';
 
@@ -28,14 +29,19 @@ app.use(express.json());
 app.use(loadUser);
 
 // Uploaded photos, e.g. /uploads/1700000000-123.jpg. The shop that owns the
-// card can load its photo; a customer on that shop can too, but only for cards
-// customers are allowed to see (not personal collection).
+// card or box can load its photo; a customer on that shop can too, but only for
+// cards and boxes customers are allowed to see (not personal collection or hidden boxes).
 app.get('/uploads/:file', requireRole('owner', 'staff', 'customer'), async (req, res) => {
   const file = req.params.file;
   // Plain file names only, so a request can't reach outside the uploads folder.
   if (!/^[\w.-]+$/.test(file)) return res.status(404).end();
-  const visible = SHOP_ROLES.includes(req.user.role) ? 'shop_id = $1' : CUSTOMER_VISIBLE;
-  const { rowCount } = await query(`SELECT 1 FROM cards WHERE ${visible} AND photo_path = $2`, [req.user.shop_id, file]);
+  const shop = SHOP_ROLES.includes(req.user.role);
+  const { rowCount } = await query(
+    `SELECT 1 FROM cards WHERE ${shop ? 'shop_id = $1' : CUSTOMER_VISIBLE} AND photo_path = $2
+     UNION ALL
+     SELECT 1 FROM products WHERE ${shop ? 'shop_id = $1' : CUSTOMER_VISIBLE_PRODUCTS} AND photo_path = $2`,
+    [req.user.shop_id, file],
+  );
   if (!rowCount) return res.status(404).end();
   res.set('Cache-Control', 'private, max-age=86400');
   // A missing file is a plain 404, without the server's folder path in the reply.
@@ -46,6 +52,7 @@ app.get('/uploads/:file', requireRole('owner', 'staff', 'customer'), async (req,
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/auth', authRouter);
 app.use('/api/cards', requireShopUser, cardsRouter);
+app.use('/api/products', requireShopUser, productsRouter);
 app.use('/api/catalog', requireRole('customer'), catalogRouter);
 app.use('/api/push', requireShopUser, pushRouter);
 app.use('/api', requireShopUser, pricesRouter); // /api/prices/check and /api/alerts

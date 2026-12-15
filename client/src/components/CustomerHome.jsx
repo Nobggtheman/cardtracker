@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { cardTitle, cardVariant } from '../format.js';
+import { cardTitle, cardVariant, money } from '../format.js';
+import BoxTile from './BoxTile.jsx';
 
 // What a customer sees: a menu to switch shops, and the current shop's cards
 // to browse. The server sends no prices or storage locations, so none can show here.
 export default function CustomerHome({ user, onUserChange, onSignOut }) {
   const [shops, setShops] = useState([]);
+  const [view, setView] = useState('cards'); // 'cards' | 'boxes'
   const [cards, setCards] = useState(null); // null while loading
+  const [boxes, setBoxes] = useState(null);
+  const [openBox, setOpenBox] = useState(null);
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('newest');
   const [open, setOpen] = useState(null); // the card shown large
@@ -26,7 +30,16 @@ export default function CustomerHome({ user, onUserChange, onSignOut }) {
   }, [q, sort, user.shop_id]);
 
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && setOpen(null);
+    if (view !== 'boxes') return;
+    api.catalogBoxes().then(setBoxes).catch((e) => setError(e.message));
+  }, [view, user.shop_id]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      setOpen(null);
+      setOpenBox(null);
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
@@ -34,6 +47,7 @@ export default function CustomerHome({ user, onUserChange, onSignOut }) {
   async function switchShop(e) {
     setError('');
     setCards(null);
+    setBoxes(null);
     setQ('');
     try {
       onUserChange(await api.switchShop(e.target.value));
@@ -71,6 +85,25 @@ export default function CustomerHome({ user, onUserChange, onSignOut }) {
         </div>
       </header>
 
+      <nav className="tabs">
+        <button className={view === 'cards' ? 'on' : ''} onClick={() => setView('cards')}>Cards</button>
+        <button className={view === 'boxes' ? 'on' : ''} onClick={() => setView('boxes')}>Sealed boxes</button>
+      </nav>
+
+      {error && <p className="error">{error}</p>}
+
+      {view === 'boxes' ? (
+        boxes === null ? (
+          <p className="empty">Loading…</p>
+        ) : boxes.length ? (
+          <section className="grid">
+            {boxes.map((b) => <BoxTile key={b.id} box={b} onClick={() => setOpenBox(b)} />)}
+          </section>
+        ) : (
+          <p className="empty">{user.shop_name} hasn't listed any sealed boxes yet.</p>
+        )
+      ) : (
+      <>
       <section className="toolbar">
         <input
           type="search"
@@ -85,8 +118,6 @@ export default function CustomerHome({ user, onUserChange, onSignOut }) {
           <option value="year">Year</option>
         </select>
       </section>
-
-      {error && <p className="error">{error}</p>}
 
       {cards === null ? (
         <p className="empty">Loading…</p>
@@ -107,6 +138,36 @@ export default function CustomerHome({ user, onUserChange, onSignOut }) {
         </section>
       ) : (
         <p className="empty">{q ? `No cards match “${q}”.` : `${user.shop_name} hasn't listed any cards yet.`}</p>
+      )}
+      </>
+      )}
+
+      {openBox && (
+        <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && setOpenBox(null)}>
+          <div className="modal card-view" role="dialog" aria-modal="true" aria-label={openBox.name}>
+            <div className="modal-head">
+              <h2>{openBox.name}</h2>
+              <button className="link" onClick={() => setOpenBox(null)} aria-label="Close">✕</button>
+            </div>
+            {openBox.photo_url && <img src={openBox.photo_url} alt={openBox.name} />}
+            <dl>
+              {[
+                ['Price', money(openBox.price)],
+                ['Stock', openBox.quantity > 0 ? `${openBox.quantity} available` : 'Sold out'],
+                ['Type', openBox.product_type],
+                ['Year', openBox.year],
+                ['Brand', openBox.brand],
+                ['Sport', openBox.sport],
+              ]
+                .filter(([, v]) => v)
+                .map(([k, v]) => (
+                  <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
+                ))}
+            </dl>
+            {openBox.description && <p className="description">{openBox.description}</p>}
+            <p className="muted small">Visit {user.shop_name} to buy.</p>
+          </div>
+        </div>
       )}
 
       {open && (

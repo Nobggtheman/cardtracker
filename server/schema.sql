@@ -103,3 +103,25 @@ CREATE TABLE IF NOT EXISTS shop_customers (
 INSERT INTO shop_customers (user_id, shop_id)
 SELECT id, shop_id FROM users WHERE role = 'customer'
 ON CONFLICT DO NOTHING;
+
+-- Sealed product a shop sells: hobby boxes, blasters, packs, cases...
+-- `cost` is what the shop paid and is never shown to customers.
+-- Hidden boxes (visible = false) only show in the shop's own list.
+CREATE TABLE IF NOT EXISTS products (
+  id           SERIAL PRIMARY KEY,
+  shop_id      INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+  name         TEXT NOT NULL,           -- "2025 Bowman Chrome Baseball Hobby Box"
+  sport        TEXT,
+  year         INTEGER,
+  brand        TEXT,                    -- Topps, Panini...
+  product_type TEXT,                    -- Hobby box, Blaster, Mega, Pack, Case...
+  price        NUMERIC(10, 2),          -- what customers pay
+  cost         NUMERIC(10, 2),          -- what the shop paid (private)
+  quantity     INTEGER NOT NULL DEFAULT 0 CHECK (quantity >= 0),
+  description  TEXT,                    -- shown to customers: what's inside, odds...
+  photo_path   TEXT,
+  visible      BOOLEAN NOT NULL DEFAULT true,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS products_shop_idx ON products (shop_id);

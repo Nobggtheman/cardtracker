@@ -22,6 +22,11 @@ const SORTS = {
 
 // Cards a customer may see: the current shop's, and never personal-collection cards.
 export const CUSTOMER_VISIBLE = 'shop_id = $1 AND NOT personal_collection';
+// Boxes a customer may see: the current shop's, unless the shop hid them.
+export const CUSTOMER_VISIBLE_PRODUCTS = 'shop_id = $1 AND visible';
+
+// The only box columns a customer receives. Never `cost` (what the shop paid).
+const PUBLIC_PRODUCT_COLUMNS = ['id', 'name', 'sport', 'year', 'brand', 'product_type', 'price', 'quantity', 'description', 'photo_path'];
 
 // GET /api/catalog?q=&sort= — the current shop's cards for customers.
 router.get('/', async (req, res) => {
@@ -41,6 +46,21 @@ router.get('/', async (req, res) => {
   );
   res.json(
     rows.map(({ photo_path, ...card }) => ({ ...card, photo_url: photo_path ? `/uploads/${photo_path}` : null })),
+  );
+});
+
+// GET /api/catalog/boxes — the current shop's sealed boxes for customers:
+// in-stock first, then sold out, newest first within each.
+router.get('/boxes', async (req, res) => {
+  const { rows } = await query(
+    `SELECT ${PUBLIC_PRODUCT_COLUMNS.join(', ')} FROM products
+     WHERE ${CUSTOMER_VISIBLE_PRODUCTS}
+     ORDER BY (quantity > 0) DESC, created_at DESC
+     LIMIT 500`,
+    [req.user.shop_id],
+  );
+  res.json(
+    rows.map(({ photo_path, ...box }) => ({ ...box, photo_url: photo_path ? `/uploads/${photo_path}` : null })),
   );
 });
 
