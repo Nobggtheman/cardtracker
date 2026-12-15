@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { money } from '../format.js';
 import Sparkline from './Sparkline.jsx';
+import { fileSize, shrinkPhoto } from '../photo.js';
 
 const EMPTY = {
   player: '', year: '', brand: '', set_name: '', card_number: '', parallel: '', serial_number: '',
@@ -13,6 +14,9 @@ export default function CardForm({ cardId, onClose, onSaved }) {
   const [card, setCard] = useState(cardId ? null : EMPTY);
   const [history, setHistory] = useState([]);
   const [photo, setPhoto] = useState(null);
+  // While a new photo is being shrunk, and what it was shrunk from/to.
+  const [preparing, setPreparing] = useState(false);
+  const [photoNote, setPhotoNote] = useState('');
   const [preview, setPreview] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -42,6 +46,22 @@ export default function CardForm({ cardId, onClose, onSaved }) {
     setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [photo]);
+
+  // A photo was taken or chosen: shrink it, then show it.
+  async function pickPhoto(e) {
+    const file = e.target.files[0];
+    e.target.value = ''; // so picking the same file again still triggers this
+    if (!file) return;
+    setPreparing(true);
+    setPhotoNote('');
+    try {
+      const small = await shrinkPhoto(file);
+      setPhoto(small);
+      setPhotoNote(small === file ? `Photo: ${fileSize(file.size)}` : `Photo shrunk from ${fileSize(file.size)} to ${fileSize(small.size)}`);
+    } finally {
+      setPreparing(false);
+    }
+  }
 
   const set = (field) => (e) =>
     setCard((c) => ({ ...c, [field]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
@@ -86,10 +106,22 @@ export default function CardForm({ cardId, onClose, onSaved }) {
         ) : (
           <form onSubmit={submit} className="card-form">
             <div className="photo-col">
-              <label className="photo-drop">
-                {preview ? <img src={preview} alt="Card" /> : <span>Add photo</span>}
-                <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => setPhoto(e.target.files[0] || null)} />
-              </label>
+              <div className={`photo-drop${preview ? ' has-photo' : ''}`}>
+                {preview ? <img src={preview} alt="Card" /> : <span>{preparing ? 'Preparing photo…' : 'No photo yet'}</span>}
+              </div>
+              {/* Two buttons: phones open the camera for the first and the
+                  photo library for the second. On a computer both open a file picker. */}
+              <div className="photo-buttons">
+                <label className="button">
+                  📷 Take photo
+                  <input type="file" accept="image/*" capture="environment" hidden onChange={pickPhoto} />
+                </label>
+                <label className="button">
+                  Choose photo
+                  <input type="file" accept="image/*" hidden onChange={pickPhoto} />
+                </label>
+              </div>
+              {photoNote && <span className="muted small">{photoNote}</span>}
               {history.length > 0 && (
                 <div className="history">
                   <span className="muted">Price history</span>
@@ -134,7 +166,7 @@ export default function CardForm({ cardId, onClose, onSaved }) {
               {cardId && <button type="button" className="danger" onClick={remove}>Delete</button>}
               <span className="spacer" />
               <button type="button" onClick={onClose}>Cancel</button>
-              <button type="submit" className="primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+              <button type="submit" className="primary" disabled={saving || preparing}>{saving ? 'Saving…' : 'Save'}</button>
             </div>
           </form>
         )}

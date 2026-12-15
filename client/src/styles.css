@@ -195,6 +195,8 @@ button.link { border: none; background: none; padding: 4px 8px; color: var(--mut
 .modal-head h2 { margin: 0 0 12px; font-size: 1.2rem; }
 
 .card-form { display: grid; grid-template-columns: 220px 1fr; gap: 20px; }
+/* Let the columns shrink to fit narrow screens instead of overflowing. */
+.card-form > *, .fields > * { min-width: 0; }
 .photo-col { display: flex; flex-direction: column; gap: 12px; }
 .photo-drop {
   aspect-ratio: 5 / 7;
@@ -202,7 +204,6 @@ button.link { border: none; background: none; padding: 4px 8px; color: var(--mut
   border-radius: 10px;
   display: grid;
   place-items: center;
-  cursor: pointer;
   overflow: hidden;
   color: var(--muted);
 }
@@ -215,6 +216,7 @@ button.link { border: none; background: none; padding: 4px 8px; color: var(--mut
 .fields label input, .fields label textarea { color: var(--text); }
 .fields .wide { grid-column: 1 / -1; }
 .fields label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--text); }
+.fields label input, .fields label textarea, .fields label select { width: 100%; min-width: 0; }
 .fields label.check input { width: auto; }
 
 .modal-actions { grid-column: 1 / -1; display: flex; gap: 8px; }
@@ -235,7 +237,9 @@ button.link { border: none; background: none; padding: 4px 8px; color: var(--mut
 
 @media (max-width: 700px) {
   .card-form { grid-template-columns: 1fr; }
-  .photo-col { max-width: 220px; }
+  .photo-col { width: 100%; max-width: 260px; margin: 0 auto; }
+  .overlay { padding: 12px 8px; }
+  .modal { padding: 14px; }
   .fields { grid-template-columns: repeat(2, 1fr); }
   .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 }
@@ -277,3 +281,20 @@ button.link { border: none; background: none; padding: 4px 8px; color: var(--mut
 .card-view dl div { display: contents; }
 .card-view dt { color: var(--muted); }
 .card-view dd { margin: 0; }
+
+/* "Take photo" / "Choose photo" under the card photo */
+.photo-drop.has-photo { border-style: solid; }
+.photo-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+label.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 8px 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+label.button:hover { border-color: var(--accent); }
