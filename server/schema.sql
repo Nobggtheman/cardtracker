@@ -1,3 +1,36 @@
+-- Safe to run again: every statement only creates what is missing, so
+-- `npm run db:init` also upgrades an existing database.
+
+-- A shop is one business using CardTracker. Every card belongs to one shop.
+CREATE TABLE IF NOT EXISTS shops (
+  id         SERIAL PRIMARY KEY,
+  name       TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- People who can sign in. role: 'owner' (full access), 'staff' and 'customer'
+-- are reserved for later steps.
+CREATE TABLE IF NOT EXISTS users (
+  id            SERIAL PRIMARY KEY,
+  shop_id       INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+  email         TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  role          TEXT NOT NULL DEFAULT 'owner' CHECK (role IN ('owner', 'staff', 'customer')),
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- One account per email address, ignoring upper/lower case.
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_idx ON users (lower(email));
+
+-- Signed-in browsers. Only a hash of the cookie's token is stored, so a leaked
+-- database can't be used to sign in.
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS cards (
   id                  SERIAL PRIMARY KEY,
   player              TEXT NOT NULL,
@@ -50,3 +83,23 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
   keys       JSONB NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Added with logins: which shop owns each card, and which user each browser
+-- subscription belongs to. Existing rows are claimed by the first account
+-- created on the setup screen.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS shop_id INTEGER REFERENCES shops(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS cards_shop_idx ON cards (shop_id);
+ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id) ON DELETE CASCADE;
+
+-- Which shops each customer has joined. A customer can belong to many shops;
+-- users.shop_id is the one they're currently looking at.
+CREATE TABLE IF NOT EXISTS shop_customers (
+  user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  shop_id   INTEGER NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+  joined_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, shop_id)
+);
+-- Customers who signed up before this table existed joined their current shop.
+INSERT INTO shop_customers (user_id, shop_id)
+SELECT id, shop_id FROM users WHERE role = 'customer'
+ON CONFLICT DO NOTHING;

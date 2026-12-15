@@ -7,7 +7,9 @@
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
     "db:init": "node scripts/init-db.js",
-    "vapid": "node scripts/generate-vapid.js"
+    "vapid": "node scripts/generate-vapid.js",
+    "db:backup": "node scripts/backup.js",
+    "reset-password": "node scripts/reset-password.js"
   },
   "dependencies": {
     "dotenv": "^16.4.5",

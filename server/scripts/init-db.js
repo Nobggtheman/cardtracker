@@ -1,4 +1,4 @@
-t// One-off script: creates the database tables by running server/schema.sql.
+// One-off script: creates the database tables by running server/schema.sql.
 import 'dotenv/config';
 import fs from 'node:fs/promises';
 import { pool } from '../src/db.js';

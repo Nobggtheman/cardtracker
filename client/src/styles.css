@@ -239,3 +239,41 @@ button.link { border: none; background: none; padding: 4px 8px; color: var(--mut
   .fields { grid-template-columns: repeat(2, 1fr); }
   .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 }
+
+/* Shop name under the title */
+.brand { display: flex; flex-direction: column; }
+.brand h1 { margin: 0; }
+
+/* Sign-in and first-time setup screen */
+.login { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+.login-box {
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: var(--shadow);
+}
+.login-box h1 { margin: 0; }
+.login-box p { margin: 0; }
+.login-box label { display: flex; flex-direction: column; gap: 4px; font-weight: 500; }
+.login-box input { font-weight: 400; }
+.login-box button { margin-top: 4px; padding: 10px 12px; }
+
+/* "I'm a customer / I run a shop" switch on the sign-up form */
+.choice { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.choice button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.login-box .switch { text-align: center; color: var(--muted); }
+.login-box .switch .link { color: var(--accent); padding: 0 2px; margin: 0; }
+
+/* Customer card view: large photo and details, no prices */
+.card-view { max-width: 480px; }
+.card-view img { width: 100%; max-height: 60vh; object-fit: contain; border-radius: 8px; background: var(--bg); }
+.card-view dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 12px 0; }
+.card-view dl div { display: contents; }
+.card-view dt { color: var(--muted); }
+.card-view dd { margin: 0; }

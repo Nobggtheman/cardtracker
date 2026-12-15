@@ -78,19 +78,23 @@ async function removePhoto(filename) {
   if (filename) await fs.rm(path.join(UPLOAD_DIR, filename), { force: true });
 }
 
-// Fetches one card row, or undefined if it doesn't exist.
-async function getCard(id) {
-  const { rows } = await query('SELECT * FROM cards WHERE id = $1', [id]);
+// Fetches one of a shop's cards, or undefined if that shop has no card with this id.
+async function getCard(id, shopId) {
+  const n = Number(id);
+  if (!Number.isInteger(n) || n < 1) return undefined;
+  const { rows } = await query('SELECT * FROM cards WHERE id = $1 AND shop_id = $2', [n, shopId]);
   return rows[0];
 }
 
 const router = Router();
 
+// Every route below only sees the signed-in user's shop (req.user.shop_id).
+
 // GET /api/cards?q=&filter=&sort= — the card list, with search, filters and sorting.
 router.get('/', async (req, res) => {
   // The WHERE conditions and the values for their $1, $2, ... placeholders.
-  const params = [];
-  const where = [];
+  const params = [req.user.shop_id];
+  const where = ['c.shop_id = $1'];
 
   // Every word must match somewhere, so "anunoby purple 75" narrows down.
   for (const term of String(req.query.q || '').trim().split(/\s+/).filter(Boolean)) {
@@ -111,7 +115,7 @@ router.get('/', async (req, res) => {
        WHERE ph.card_id = c.id AND ph.recorded_at >= now() - interval '7 days'
        ORDER BY ph.recorded_at ASC LIMIT 1
      ) base ON true
-     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+     WHERE ${where.join(' AND ')}
      ORDER BY ${SORTS[req.query.sort] || SORTS.newest}
      LIMIT 500`,
     params,
@@ -127,14 +131,15 @@ router.get('/stats', async (req, res) => {
             COALESCE(SUM(quantity), 0)::int AS total_cards,
             COALESCE(SUM(quantity * current_price), 0)::float AS total_value,
             COALESCE(SUM(quantity * current_price) FILTER (WHERE NOT personal_collection), 0)::float AS for_sale_value
-     FROM cards`,
+     FROM cards WHERE shop_id = $1`,
+    [req.user.shop_id],
   );
   res.json(rows[0]);
 });
 
 // GET /api/cards/:id — one card plus its last 90 price points, oldest first.
 router.get('/:id', async (req, res) => {
-  const card = await getCard(req.params.id);
+  const card = await getCard(req.params.id, req.user.shop_id);
   if (!card) return res.status(404).json({ error: 'Card not found' });
   // Take the newest 90, then reverse them into chronological order for the chart.
   const { rows: history } = await query(
@@ -154,6 +159,8 @@ router.post('/', upload.single('photo'), async (req, res) => {
     return res.status(400).json({ error: 'Player name is required' });
   }
   if (req.file) data.photo_path = req.file.filename;
+  // Set by the server, never by the form.
+  data.shop_id = req.user.shop_id;
 
   // Build "INSERT INTO cards (player, year, ...) VALUES ($1, $2, ...)" from the submitted fields.
   const cols = Object.keys(data);
@@ -168,14 +175,14 @@ router.post('/', upload.single('photo'), async (req, res) => {
   if (price != null) {
     await recordPrice(card, price, { source: 'manual', alert: false });
     // Reload to pick up current_price, which recordPrice just set.
-    card = await getCard(card.id);
+    card = await getCard(card.id, req.user.shop_id);
   }
   res.status(201).json(withPhotoUrl(card));
 });
 
 // PUT /api/cards/:id — update a card. Only the fields sent in the form change.
 router.put('/:id', upload.single('photo'), async (req, res) => {
-  const existing = await getCard(req.params.id);
+  const existing = await getCard(req.params.id, req.user.shop_id);
   if (!existing) {
     await removePhoto(req.file?.filename);
     return res.status(404).json({ error: 'Card not found' });
@@ -189,8 +196,8 @@ router.put('/:id', upload.single('photo'), async (req, res) => {
   const cols = Object.keys(data);
   const { rows } = await query(
     `UPDATE cards SET ${cols.map((c, i) => `${c} = $${i + 2}, `).join('')}updated_at = now()
-     WHERE id = $1 RETURNING *`,
-    [existing.id, ...cols.map((c) => data[c])],
+     WHERE id = $1 AND shop_id = $${cols.length + 2} RETURNING *`,
+    [existing.id, ...cols.map((c) => data[c]), req.user.shop_id],
   );
   let card = rows[0];
   // A new photo replaces the old one, so delete the old file.
@@ -200,14 +207,16 @@ router.put('/:id', upload.single('photo'), async (req, res) => {
   const price = parsePrice(req.body);
   if (price != null && price !== existing.current_price) {
     await recordPrice(card, price, { source: 'manual', alert: false });
-    card = await getCard(card.id);
+    card = await getCard(card.id, req.user.shop_id);
   }
   res.json(withPhotoUrl(card));
 });
 
 // DELETE /api/cards/:id — delete a card and its photo file.
 router.delete('/:id', async (req, res) => {
-  const { rows } = await query('DELETE FROM cards WHERE id = $1 RETURNING photo_path', [req.params.id]);
+  const card = await getCard(req.params.id, req.user.shop_id);
+  if (!card) return res.status(404).json({ error: 'Card not found' });
+  const { rows } = await query('DELETE FROM cards WHERE id = $1 AND shop_id = $2 RETURNING photo_path', [card.id, req.user.shop_id]);
   if (!rows.length) return res.status(404).json({ error: 'Card not found' });
   await removePhoto(rows[0].photo_path);
   res.status(204).end();

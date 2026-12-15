@@ -32,6 +32,21 @@ export async function enableNotifications() {
       applicationServerKey: base64ToUint8Array(publicKey),
     }));
 
-  // Save it on the server so notifyAll() can reach this browser.
+  // Save it on the server so alerts can reach this browser.
   await api.pushSubscribe(subscription.toJSON());
+}
+
+// Turns off alerts on this browser (on sign-out), so a shared device stops
+// receiving your notifications. Never throws: signing out must still work.
+export async function disableNotifications() {
+  try {
+    if (!pushSupported) return;
+    const registration = await navigator.serviceWorker.getRegistration();
+    const subscription = await registration?.pushManager.getSubscription();
+    if (!subscription) return;
+    await api.pushUnsubscribe(subscription.endpoint).catch(() => {});
+    await subscription.unsubscribe();
+  } catch {
+    // Ignore: nothing to turn off, or the browser refused.
+  }
 }

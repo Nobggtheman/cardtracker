@@ -4,6 +4,11 @@
 // the server's error message (or the status code) when the response isn't 2xx.
 async function request(url, options = {}) {
   const res = await fetch(url, options);
+  // Signed out or session expired: tell the app to show the sign-in screen.
+  // (Sign-in requests handle their own 401 "wrong password" message.)
+  if (res.status === 401 && !url.startsWith('/api/auth/')) {
+    window.dispatchEvent(new Event('cardtracker:signed-out'));
+  }
   // 204 No Content has no body to parse.
   if (res.status === 204) return null;
   // Tolerate empty or non-JSON bodies instead of failing on the parse.
@@ -23,6 +28,15 @@ const json = (method, body) => ({
 // (not JSON) because they can include a photo; the browser sets the multipart
 // Content-Type header itself.
 export const api = {
+  authStatus: () => request('/api/auth/status'),
+  me: () => request('/api/auth/me'),
+  setup: (body) => request('/api/auth/setup', json('POST', body)),
+  shops: () => request('/api/auth/shops'),
+  catalog: (params) => request(`/api/catalog?${new URLSearchParams(params)}`),
+  switchShop: (shopId) => request('/api/auth/switch-shop', json('POST', { shopId })),
+  signup: (body) => request('/api/auth/signup', json('POST', body)),
+  login: (body) => request('/api/auth/login', json('POST', body)),
+  logout: () => request('/api/auth/logout', json('POST')),
   listCards: (params) => request(`/api/cards?${new URLSearchParams(params)}`),
   stats: () => request('/api/cards/stats'),
   getCard: (id) => request(`/api/cards/${id}`),
@@ -34,5 +48,6 @@ export const api = {
   markAlertsRead: () => request('/api/alerts/read', json('POST')),
   pushPublicKey: () => request('/api/push/public-key'),
   pushSubscribe: (sub) => request('/api/push/subscribe', json('POST', sub)),
+  pushUnsubscribe: (endpoint) => request('/api/push/unsubscribe', json('POST', { endpoint })),
   pushTest: () => request('/api/push/test', json('POST')),
 };

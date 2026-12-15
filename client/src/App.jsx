@@ -6,7 +6,7 @@ import CardTile from './components/CardTile.jsx';
 import CardForm from './components/CardForm.jsx';
 import AlertsPanel from './components/AlertsPanel.jsx';
 
-export default function App() {
+export default function App({ user, onSignOut }) {
   const [cards, setCards] = useState([]);
   const [stats, setStats] = useState(null);
   const [alerts, setAlerts] = useState([]);
@@ -84,7 +84,10 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <h1>CardTracker</h1>
+        <div className="brand">
+          <h1>CardTracker</h1>
+          <span className="muted small">{user.shop_name}</span>
+        </div>
         <div className="topbar-actions">
           {pushSupported && (
             <button onClick={turnOnNotifications} title="Get browser alerts when a card rises">
@@ -99,6 +102,9 @@ export default function App() {
           </button>
           <button className="primary" onClick={() => setEditing('new')}>
             + Add card
+          </button>
+          <button className="link" onClick={onSignOut} title={`Signed in as ${user.email}`}>
+            Sign out
           </button>
         </div>
       </header>

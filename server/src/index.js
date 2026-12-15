@@ -5,9 +5,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import multer from 'multer';
+import { loadUser, requireRole, requireShopUser, SHOP_ROLES } from './auth.js';
+import { query } from './db.js';
 import { CLIENT_DIST, UPLOAD_DIR } from './paths.js';
 import { startPriceScheduler } from './prices/checker.js';
+import authRouter from './routes/auth.js';
 import cardsRouter from './routes/cards.js';
+import catalogRouter, { CUSTOMER_VISIBLE } from './routes/catalog.js';
 import pricesRouter from './routes/prices.js';
 import pushRouter from './routes/push.js';
 
@@ -15,16 +19,36 @@ import pushRouter from './routes/push.js';
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const app = express();
+// When hosted behind a proxy (most hosting services), set TRUST_PROXY=true so
+// req.ip is the visitor's address rather than the proxy's.
+app.set('trust proxy', process.env.TRUST_PROXY === 'true');
 // Parse JSON request bodies into req.body.
 app.use(express.json());
-// Serve uploaded photos, e.g. /uploads/1700000000-123.jpg
-app.use('/uploads', express.static(UPLOAD_DIR));
+// Work out who is signed in (sets req.user) before any route runs.
+app.use(loadUser);
 
-// API routes.
+// Uploaded photos, e.g. /uploads/1700000000-123.jpg. The shop that owns the
+// card can load its photo; a customer on that shop can too, but only for cards
+// customers are allowed to see (not personal collection).
+app.get('/uploads/:file', requireRole('owner', 'staff', 'customer'), async (req, res) => {
+  const file = req.params.file;
+  // Plain file names only, so a request can't reach outside the uploads folder.
+  if (!/^[\w.-]+$/.test(file)) return res.status(404).end();
+  const visible = SHOP_ROLES.includes(req.user.role) ? 'shop_id = $1' : CUSTOMER_VISIBLE;
+  const { rowCount } = await query(`SELECT 1 FROM cards WHERE ${visible} AND photo_path = $2`, [req.user.shop_id, file]);
+  if (!rowCount) return res.status(404).end();
+  res.set('Cache-Control', 'private, max-age=86400');
+  // A missing file is a plain 404, without the server's folder path in the reply.
+  res.sendFile(path.join(UPLOAD_DIR, file), (err) => err && !res.headersSent && res.status(404).end());
+});
+
+// API routes. Everything except sign-in needs a signed-in shop account.
 app.get('/api/health', (req, res) => res.json({ ok: true }));
-app.use('/api/cards', cardsRouter);
-app.use('/api/push', pushRouter);
-app.use('/api', pricesRouter); // /api/prices/check and /api/alerts
+app.use('/api/auth', authRouter);
+app.use('/api/cards', requireShopUser, cardsRouter);
+app.use('/api/catalog', requireRole('customer'), catalogRouter);
+app.use('/api/push', requireShopUser, pushRouter);
+app.use('/api', requireShopUser, pricesRouter); // /api/prices/check and /api/alerts
 // Any other /api path is a JSON 404, rather than falling through to the React app below.
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
@@ -39,6 +63,8 @@ if (fs.existsSync(CLIENT_DIST)) {
 app.use((err, req, res, next) => {
   // Upload problems, e.g. the photo is over the size limit.
   if (err instanceof multer.MulterError) return res.status(400).json({ error: err.message });
+  // Malformed request, e.g. broken JSON: a 400, not a server error.
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid request' });
   // Database unreachable (ECONNREFUSED), wrong password (28P01) or database doesn't exist (3D000).
   if (err.code === 'ECONNREFUSED' || err.code === '28P01' || err.code === '3D000') {
     console.error('Database error:', err.code, err.message);

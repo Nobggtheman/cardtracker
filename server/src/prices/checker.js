@@ -2,7 +2,7 @@
 // raises alerts (with push notifications) when a for-sale card jumps in value.
 import { query } from '../db.js';
 import { describeCard } from '../describe.js';
-import { notifyAll } from '../push.js';
+import { notifyShop } from '../push.js';
 import { FatalProviderError, getProvider } from './providers.js';
 
 // Alert when a price rises this many percent; a card can override it with alert_threshold_pct.
@@ -49,7 +49,8 @@ export async function recordPrice(card, price, { source, alert = true }) {
     [card.id, low, price, pct],
   );
 
-  await notifyAll({
+  // Notify everyone signed up for alerts at the shop that owns this card.
+  await notifyShop(card.shop_id, {
     title: `${card.player} is up ${Math.round(pct)}%`,
     body: `${describeCard(card)}\n$${low.toFixed(2)} → $${price.toFixed(2)}`,
     // Clicking the notification opens the app on this card.
@@ -62,16 +63,19 @@ export async function recordPrice(card, price, { source, alert = true }) {
 // Guards against two checks running at once (e.g. a manual check during a scheduled one).
 let running = false;
 
-// Checks the price of every card with the configured provider, one card at a time.
-// Returns a summary of what happened, which the "check prices" endpoint sends back.
-export async function runPriceCheck() {
+// Checks the price of every card with the configured provider, one card at a time:
+// one shop's cards when shopId is given (the "check prices" button), otherwise
+// every shop's (the schedule). Returns a summary of what happened.
+export async function runPriceCheck({ shopId } = {}) {
   if (running) return { skipped: true };
   running = true;
   const result = { provider: null, checked: 0, updated: 0, alerts: 0, errors: 0 };
   try {
     const provider = getProvider();
     result.provider = provider.name;
-    const { rows: cards } = await query('SELECT * FROM cards ORDER BY id');
+    const { rows: cards } = shopId
+      ? await query('SELECT * FROM cards WHERE shop_id = $1 ORDER BY id', [shopId])
+      : await query('SELECT * FROM cards WHERE shop_id IS NOT NULL ORDER BY id');
     for (const card of cards) {
       result.checked++;
       try {

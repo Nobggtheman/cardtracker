@@ -10,7 +10,9 @@
     "build": "npm run build -w client",
     "start": "npm start -w server",
     "db:init": "npm run db:init -w server",
-    "vapid": "npm run vapid -w server"
+    "vapid": "npm run vapid -w server",
+    "db:backup": "npm run db:backup -w server",
+    "reset-password": "npm run reset-password -w server"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"
