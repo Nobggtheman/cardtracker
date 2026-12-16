@@ -2,7 +2,7 @@
 
 > An inventory tracker with sell alerts and pick-your-team breaks, for card vendors who sell sports and Pokémon cards out of a local card shop.
 
-**Partner:** Shadowdawg TCG · **Partner's role:** owner
+**Partner:** Shadowdawg TCG; Darleane T, Gabriel L · **Partner's role:** owner
 **Team:** Gabriel Gomez · **Course:** CMP 464/343 Product 2 · **Last updated:** December 16, 2026
 **Live demo:** see Demo section
 
