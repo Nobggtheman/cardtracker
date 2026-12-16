@@ -14,6 +14,7 @@ export default function App({ user, onSignOut }) {
   const [alerts, setAlerts] = useState([]);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('all');
+  const [game, setGame] = useState(''); // '' = all, 'sports', 'pokemon'
   const [sort, setSort] = useState('newest');
   const [editing, setEditing] = useState(null); // null | 'new' | card id
   const [showAlerts, setShowAlerts] = useState(false);
@@ -22,11 +23,11 @@ export default function App({ user, onSignOut }) {
   const [view, setView] = useState('cards'); // 'cards' | 'boxes' | 'breaks'
 
   const refresh = useCallback(async () => {
-    const [list, s, a] = await Promise.all([api.listCards({ q, filter, sort }), api.stats(), api.alerts()]);
+    const [list, s, a] = await Promise.all([api.listCards({ q, filter, sort, game }), api.stats(), api.alerts()]);
     setCards(list);
     setStats(s);
     setAlerts(a);
-  }, [q, filter, sort]);
+  }, [q, filter, sort, game]);
 
   useEffect(() => {
     const t = setTimeout(() => refresh().catch((e) => setMessage(e.message)), 200);
@@ -154,11 +155,16 @@ export default function App({ user, onSignOut }) {
           <input
             type="search"
             className="search"
-            placeholder="Search player, set, parallel, serial, box…  e.g. “anunoby purple 75”"
+            placeholder="Search name, set, parallel, box…  e.g. “anunoby purple 75” or “charizard 151”"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             autoFocus
           />
+          <select value={game} onChange={(e) => setGame(e.target.value)} aria-label="Card type">
+            <option value="">Sports + Pokémon</option>
+            <option value="sports">Sports</option>
+            <option value="pokemon">Pokémon</option>
+          </select>
           <select value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="all">All cards</option>
             <option value="sale">Sellable only</option>
@@ -166,7 +172,7 @@ export default function App({ user, onSignOut }) {
           </select>
           <select value={sort} onChange={(e) => setSort(e.target.value)}>
             <option value="newest">Newest</option>
-            <option value="player">Player A–Z</option>
+            <option value="player">Name A–Z</option>
             <option value="value">Highest value</option>
             <option value="movers">Biggest 7-day risers</option>
           </select>

@@ -161,3 +161,12 @@ CREATE TABLE IF NOT EXISTS break_spots (
   UNIQUE (break_id, team)
 );
 CREATE INDEX IF NOT EXISTS break_spots_customer_idx ON break_spots (customer_id);
+
+-- Pokémon cards live in the same inventory as sports cards. `game` says which
+-- kind a card is; for Pokémon, `player` holds the card name (e.g. "Charizard"),
+-- `parallel` the variant (Holo, Reverse Holo, 1st Edition...), and `rarity` and
+-- `language` are Pokémon-only. Only sports cards get automatic price checks.
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS game TEXT NOT NULL DEFAULT 'sports' CHECK (game IN ('sports', 'pokemon'));
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS rarity TEXT;
+ALTER TABLE cards ADD COLUMN IF NOT EXISTS language TEXT;
+CREATE INDEX IF NOT EXISTS cards_shop_game_idx ON cards (shop_id, game);

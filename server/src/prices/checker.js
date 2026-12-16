@@ -73,9 +73,11 @@ export async function runPriceCheck({ shopId } = {}) {
   try {
     const provider = getProvider();
     result.provider = provider.name;
+    // Only sports cards: the price source has no Pokémon prices yet, so
+    // Pokémon values are entered by hand.
     const { rows: cards } = shopId
-      ? await query('SELECT * FROM cards WHERE shop_id = $1 ORDER BY id', [shopId])
-      : await query('SELECT * FROM cards WHERE shop_id IS NOT NULL ORDER BY id');
+      ? await query(`SELECT * FROM cards WHERE shop_id = $1 AND game = 'sports' ORDER BY id`, [shopId])
+      : await query(`SELECT * FROM cards WHERE shop_id IS NOT NULL AND game = 'sports' ORDER BY id`);
     for (const card of cards) {
       result.checked++;
       try {

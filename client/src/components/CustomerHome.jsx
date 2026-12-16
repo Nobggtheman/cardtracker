@@ -14,6 +14,7 @@ export default function CustomerHome({ user, onUserChange, onSignOut }) {
   const [openBox, setOpenBox] = useState(null);
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('newest');
+  const [game, setGame] = useState(''); // '' = all, 'sports', 'pokemon'
   const [open, setOpen] = useState(null); // the card shown large
   const [error, setError] = useState('');
 
@@ -25,10 +26,10 @@ export default function CustomerHome({ user, onUserChange, onSignOut }) {
   // Search as you type, waiting for a short pause between keystrokes.
   useEffect(() => {
     const t = setTimeout(() => {
-      api.catalog({ q, sort }).then(setCards).catch((e) => setError(e.message));
+      api.catalog({ q, sort, game }).then(setCards).catch((e) => setError(e.message));
     }, 200);
     return () => clearTimeout(t);
-  }, [q, sort, user.shop_id]);
+  }, [q, sort, game, user.shop_id]);
 
   useEffect(() => {
     if (view !== 'boxes') return;
@@ -112,13 +113,18 @@ export default function CustomerHome({ user, onUserChange, onSignOut }) {
         <input
           type="search"
           className="search"
-          placeholder="Search player, set, parallel…"
+          placeholder="Search name, set, parallel…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
+        <select value={game} onChange={(e) => setGame(e.target.value)} aria-label="Card type">
+          <option value="">Sports + Pokémon</option>
+          <option value="sports">Sports</option>
+          <option value="pokemon">Pokémon</option>
+        </select>
         <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
           <option value="newest">Newest</option>
-          <option value="player">Player A–Z</option>
+          <option value="player">Name A–Z</option>
           <option value="year">Year</option>
         </select>
       </section>
@@ -184,9 +190,13 @@ export default function CustomerHome({ user, onUserChange, onSignOut }) {
             {open.photo_url && <img src={open.photo_url} alt={open.player} />}
             <dl>
               {[
+                ['Type', open.game === 'pokemon' ? 'Pokémon' : null],
                 ['Card', cardTitle(open)],
-                ['Card #', open.card_number],
-                ['Parallel', open.parallel],
+                // Pokémon card numbers are already in the "Card" line.
+                ['Card #', open.game === 'pokemon' ? null : open.card_number],
+                [open.game === 'pokemon' ? 'Variant' : 'Parallel', open.parallel],
+                ['Rarity', open.rarity],
+                ['Language', open.language],
                 ['Serial #', open.serial_number],
                 ['Grade', open.grade],
                 ['Sport', open.sport],

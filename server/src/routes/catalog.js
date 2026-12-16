@@ -9,11 +9,11 @@ const router = Router();
 
 // The only card columns a customer ever receives. Anything not listed here
 // (prices, location, notes, alert settings...) never leaves the server.
-const PUBLIC_COLUMNS = ['id', 'player', 'year', 'brand', 'set_name', 'card_number', 'parallel', 'serial_number', 'sport', 'grade', 'quantity', 'photo_path'];
+const PUBLIC_COLUMNS = ['id', 'game', 'player', 'year', 'brand', 'set_name', 'card_number', 'parallel', 'serial_number', 'sport', 'grade', 'rarity', 'language', 'quantity', 'photo_path'];
 
 // What customers can search. Location and notes are deliberately left out, so
 // searching "box 12" can't reveal what's stored where.
-const SEARCH_TEXT = `concat_ws(' ', player, year, brand, set_name, card_number, parallel, serial_number, sport, grade)`;
+const SEARCH_TEXT = `concat_ws(' ', player, year, brand, set_name, card_number, parallel, serial_number, sport, grade, rarity, language)`;
 
 const SORTS = {
   newest: 'created_at DESC',
@@ -34,6 +34,11 @@ router.get('/', async (req, res) => {
   const params = [req.user.shop_id];
   const where = [CUSTOMER_VISIBLE];
   // Every word must match somewhere, like the shop's own search.
+  // ?game=sports or ?game=pokemon shows only that kind.
+  if (['sports', 'pokemon'].includes(req.query.game)) {
+    params.push(req.query.game);
+    where.push(`game = $${params.length}`);
+  }
   for (const term of String(req.query.q || '').trim().split(/\s+/).filter(Boolean).slice(0, 10)) {
     params.push(`%${term}%`);
     where.push(`${SEARCH_TEXT} ILIKE $${params.length}`);

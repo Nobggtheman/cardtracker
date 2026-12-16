@@ -6,13 +6,15 @@ import { removePhoto, upload, withPhotoUrl } from '../upload.js';
 
 // The card columns a form may set, grouped by how they're parsed. Only these
 // names are ever put into SQL, so the client can't write to other columns.
-const TEXT_FIELDS = ['player', 'brand', 'set_name', 'card_number', 'parallel', 'serial_number', 'sport', 'grade', 'location', 'notes'];
+const TEXT_FIELDS = ['player', 'brand', 'set_name', 'card_number', 'parallel', 'serial_number', 'sport', 'grade', 'location', 'notes', 'rarity', 'language'];
+// Kinds of card. For Pokémon, `player` is the card name and `parallel` the variant.
+export const GAMES = ['sports', 'pokemon'];
 const INT_FIELDS = ['year', 'quantity'];
 const NUM_FIELDS = ['purchase_price', 'alert_threshold_pct'];
 
 // All of a card's searchable fields joined into one string, for the search box.
 const SEARCH_TEXT = `concat_ws(' ', c.player, c.year, c.brand, c.set_name, c.card_number, c.parallel,
-  c.serial_number, c.sport, c.grade, c.location, c.notes)`;
+  c.serial_number, c.sport, c.grade, c.location, c.notes, c.rarity, c.language)`;
 
 // ORDER BY clauses for the ?sort= options. "movers" ranks by the price change
 // over the last 7 days (see the base join in GET / below).
@@ -42,6 +44,8 @@ function parseCard(body) {
     }
   }
   if ('personal_collection' in body) out.personal_collection = String(body.personal_collection) === 'true';
+  // Anything unrecognized counts as a sports card.
+  if ('game' in body) out.game = GAMES.includes(body.game) ? body.game : 'sports';
   // You always own at least one copy.
   if ('quantity' in out && (out.quantity == null || out.quantity < 1)) out.quantity = 1;
   return out;
@@ -81,6 +85,11 @@ router.get('/', async (req, res) => {
   // "pc" = personal collection only, "sale" = cards for sale only.
   if (req.query.filter === 'pc') where.push('c.personal_collection');
   if (req.query.filter === 'sale') where.push('NOT c.personal_collection');
+  // ?game=sports or ?game=pokemon shows only that kind.
+  if (GAMES.includes(req.query.game)) {
+    params.push(req.query.game);
+    where.push(`c.game = $${params.length}`);
+  }
 
   // The LATERAL join finds each card's oldest price from the last 7 days
   // (price_7d_ago), used to show the weekly change and for the "movers" sort.
